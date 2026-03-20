@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go mod:*)",
+      "Bash(go get:*)",
+      "Bash(go build:*)",
+      "Bash(chmod +x /Users/nikhiltrehan/Desktop/Dev/url/scripts/seed.sh)"
+    ]
+  }
+}

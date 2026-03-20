@@ -1,0 +1,39 @@
+# Binaries
+bin/
+*.exe
+*.out
+
+# Go build cache
+/vendor/
+
+# Environment files
+.env
+.env.local
+*.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test output
+*.test
+coverage.out
+coverage.html
+
+# Terraform (for later phases)
+*.tfstate
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl
+
+# Helm (for later phases)
+charts/*.tgz
+
+# Docker
+docker-compose.override.yml
