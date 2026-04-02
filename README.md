@@ -41,13 +41,13 @@ The system is simple enough to explain in 5 minutes, complex enough to drive a 9
          └───────┬────────┘
                  │
      ┌───────────▼───────────┐
-     │  Prometheus scrapes    │
-     │  /metrics on each svc  │
+     │  Prometheus scrapes   │
+     │  /metrics on each svc │
      └───────────┬───────────┘
                  │
          ┌───────▼──────┐
-         │    Grafana    │
-         │  (dashboards) │
+         │    Grafana   │
+         │  (dashboards)│
          └──────────────┘
 ```
 
@@ -286,35 +286,6 @@ No retry logic in v1. No concurrency in v1. One check per monitor, one result ro
 
 ---
 
-## Planned Phases
-
-| Phase | Goal |
-|-------|------|
-| 0 | Repo scaffold, README contract (this phase) |
-| 1 | Go implementation — API + Worker, local Postgres |
-| 2 | Prometheus metrics, `/metrics` endpoint |
-| 3 | Docker — multi-stage builds, docker-compose for local dev |
-| 4 | Kubernetes — Deployments, Services, ConfigMaps, health probes |
-| 5 | Prometheus + Grafana on Kubernetes — scrape config, dashboards |
-| 6 | EKS + Terraform — cluster, managed Postgres, IAM, networking |
-| 7 | Helm — chart wrapping the full stack |
-| 8 (optional) | Kubernetes Operator / CRD for monitor resources |
-
----
-
-## Interview Talking Points
-
-### Control Plane vs Execution Plane
-The API is the control plane — it manages configuration (what to monitor). The Worker is the execution plane — it does the actual work. This separation means you can scale them independently. Multiple Worker replicas would require coordination (e.g. consistent hashing or Postgres advisory locks) to avoid duplicate checks — that's a deliberate future scope decision, not an oversight.
-
-### Kubernetes Networking Path
-A request to the API follows: Ingress → Kubernetes Service (ClusterIP) → Pod. The Worker needs no Ingress — it pulls work from Postgres, so it only needs egress to Postgres and to the URLs it's checking. Prometheus reaches both services via their ClusterIP Services using the scrape config.
-
-### Observability Story
-Three layers: (1) structured logs from both services — JSON to stdout, collected by a log agent, (2) Prometheus metrics scraped from `/metrics` on each service, (3) Grafana dashboards and alert rules. The worker owns the most operationally significant metrics; the API owns request-level metrics. In a cloud deployment, log aggregation and managed Prometheus are options — specifics depend on the environment and are deferred to the relevant phase.
-
-### Scaling Tradeoffs
-The Worker is stateless in design but stateful in practice — if two replicas run the same check, you get duplicate rows. Solutions: shard monitors by ID mod N, use Postgres advisory locks, or accept duplicates and deduplicate at read time. The right answer depends on check volume and acceptable complexity. For v1: one replica.
 
 ### Terraform vs Helm
 Terraform owns infrastructure — the cluster, managed database, IAM roles, networking. Helm owns the application layer — Deployments, Services, ConfigMaps, resource limits. The boundary is: if it exists before the app is deployed, it's Terraform. If it ships with the app release, it's Helm. Avoid letting either tool do the other's job.
