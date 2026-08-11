@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -14,6 +16,12 @@ import (
 	"github.com/ntrehan/url-monitor/internal/db"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
+
+// webdist holds the built React app (see web/, built via `npm run build`,
+// output configured to land here so it can be embedded into the binary).
+//
+//go:embed all:webdist
+var webDistFS embed.FS
 
 func main() {
 	cfg := config.Load()
@@ -37,10 +45,25 @@ func main() {
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	})
 
+	webAssets, err := fs.Sub(webDistFS, "webdist")
+	if err != nil {
+		log.Fatalf("mount web assets: %v", err)
+	}
+	mux.HandleFunc("GET /ui", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/ui/", http.StatusFound)
+	})
+	mux.Handle("GET /ui/", http.StripPrefix("/ui/", http.FileServer(http.FS(webAssets))))
+
 	mux.Handle("GET /metrics", promhttp.Handler())
-	mux.Handle("POST /monitors", instrument("/monitors", createMonitor(database)))
-	mux.Handle("GET /monitors", instrument("/monitors", listMonitors(database)))
-	mux.Handle("GET /monitors/{id}/results", instrument("/monitors/{id}/results", getCheckResults(database)))
+
+	auth := requireAPIKey(cfg.APIKey)
+	mux.Handle("POST /monitors", instrument("/monitors", auth(createMonitor(database))))
+	mux.Handle("GET /monitors", instrument("/monitors", auth(listMonitors(database))))
+	mux.Handle("GET /monitors/{id}/results", instrument("/monitors/{id}/results", auth(getCheckResults(database))))
+	mux.Handle("POST /monitors/{id}/alerts", instrument("/monitors/{id}/alerts", auth(createAlertRule(database))))
+	mux.Handle("GET /monitors/{id}/alerts", instrument("/monitors/{id}/alerts", auth(listAlertRulesForMonitor(database))))
+	mux.Handle("GET /alerts", instrument("/alerts", auth(listAllAlertRules(database))))
+	mux.Handle("DELETE /alerts/{id}", instrument("/alerts/{id}", auth(deleteAlertRule(database))))
 
 	srv := &http.Server{
 		Addr:    ":" + cfg.APIPort,

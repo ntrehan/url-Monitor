@@ -37,3 +37,6 @@ charts/*.tgz
 
 # Docker
 docker-compose.override.yml
+
+# React app build output, embedded into the API binary at build time
+cmd/api/webdist/

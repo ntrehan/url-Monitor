@@ -22,8 +22,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+      args:
+        # Must match environment.API_KEY below — the React build embeds this
+        # at build time, there is no UI to enter it at runtime.
+        VITE_API_KEY: "dev-local-key"
     environment:
       API_PORT: "8080"
+      API_KEY: "dev-local-key"
       DATABASE_DSN: "postgres://postgres:postgres@postgres:5432/urlmonitor?sslmode=disable"
     ports:
       - "8080:8080"

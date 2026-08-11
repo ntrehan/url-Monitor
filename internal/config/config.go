@@ -6,16 +6,18 @@ import (
 )
 
 type Config struct {
-	APIPort            string
-	DatabaseDSN        string
-	WorkerInterval     int // seconds
-	HTTPTimeout        int // seconds
-	WorkerMetricsPort  string
+	APIPort           string
+	APIKey            string // if empty, auth is disabled
+	DatabaseDSN       string
+	WorkerInterval    int // seconds
+	HTTPTimeout       int // seconds
+	WorkerMetricsPort string
 }
 
 func Load() Config {
 	return Config{
 		APIPort:           getEnv("API_PORT", "8080"),
+		APIKey:            getEnv("API_KEY", ""),
 		DatabaseDSN:       getEnv("DATABASE_DSN", "postgres://postgres:postgres@localhost:5432/urlmonitor?sslmode=disable"),
 		WorkerInterval:    getEnvInt("WORKER_INTERVAL_SECONDS", 30),
 		HTTPTimeout:       getEnvInt("HTTP_TIMEOUT_SECONDS", 10),

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/ntrehan/url-monitor/internal/models"
 )
@@ -104,20 +105,33 @@ func getCheckResults(db *sql.DB) http.HandlerFunc {
 				http.Error(w, "limit must be a positive integer", http.StatusBadRequest)
 				return
 			}
-			if n > 100 {
-				n = 100
+			if n > 2000 {
+				n = 2000
 			}
 			limit = n
 		}
 
-		rows, err := db.QueryContext(r.Context(),
-			`SELECT id, monitor_id, checked_at, status_code, latency_ms, success, error_message
+		// since selects a time window (e.g. "15m", "1h", "24h") instead of a
+		// fixed count. limit still applies as a safety cap within that window.
+		query := `SELECT id, monitor_id, checked_at, status_code, latency_ms, success, error_message
 			 FROM check_results
-			 WHERE monitor_id = $1
-			 ORDER BY checked_at DESC
-			 LIMIT $2`,
-			monitorID, limit,
-		)
+			 WHERE monitor_id = $1`
+		args := []any{monitorID}
+
+		if s := r.URL.Query().Get("since"); s != "" {
+			d, err := time.ParseDuration(s)
+			if err != nil || d <= 0 {
+				http.Error(w, "since must be a valid positive duration (e.g. 15m, 1h, 24h)", http.StatusBadRequest)
+				return
+			}
+			query += ` AND checked_at >= $2 ORDER BY checked_at DESC LIMIT $3`
+			args = append(args, time.Now().Add(-d), limit)
+		} else {
+			query += ` ORDER BY checked_at DESC LIMIT $2`
+			args = append(args, limit)
+		}
+
+		rows, err := db.QueryContext(r.Context(), query, args...)
 		if err != nil {
 			log.Printf("list check results: %v", err)
 			http.Error(w, "internal server error", http.StatusInternalServerError)

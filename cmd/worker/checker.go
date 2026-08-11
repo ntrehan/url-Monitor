@@ -97,6 +97,8 @@ func checkURL(db *sql.DB, client *http.Client, m models.Monitor) {
 		return
 	}
 
+	evaluateAlerts(db, m.ID, latencyMS)
+
 	statusStr := "null"
 	if statusCode != nil {
 		statusStr = fmt.Sprintf("%d", *statusCode)
